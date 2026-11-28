@@ -12,9 +12,11 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+import yaml
 from sklearn.metrics import mean_absolute_error
 
 from mp118.train import (
+    _register_mlflow_model,
     build_candidate_models,
     build_model_pipeline,
     compute_sha256,
@@ -80,6 +82,62 @@ def evaluate_promotion_rule(
     return improvement, promoted, decision
 
 
+def evaluate_monitoring_trigger(
+    monitoring_input: dict[str, Any] | str | Path | None = None,
+    psi_threshold: float = 0.25,
+) -> dict[str, Any]:
+    """Consume Megha's monitoring output (dict, JSON, or findings.yaml) to assess drift."""
+    if monitoring_input is None:
+        return {
+            "monitoring_available": False,
+            "retrain_recommended": None,
+            "reason": "No monitoring output provided yet (pending Megha's drift report).",
+        }
+
+    if isinstance(monitoring_input, (str, Path)):
+        path = Path(monitoring_input)
+        if not path.exists():
+            raise FileNotFoundError(f"Monitoring report not found: {path}")
+        if path.suffix.lower() in {".yaml", ".yml"}:
+            with path.open("r", encoding="utf-8") as fh:
+                loaded = yaml.safe_load(fh) or {}
+            data = loaded.get("monitoring", loaded)
+        else:
+            with path.open("r", encoding="utf-8") as fh:
+                data = json.load(fh)
+    else:
+        data = dict(monitoring_input)
+
+    psi_map = data.get("psi") or {}
+    numeric_psi = {
+        k: float(v) for k, v in psi_map.items() if v is not None
+    }
+    if not numeric_psi:
+        return {
+            "monitoring_available": False,
+            "retrain_recommended": None,
+            "reason": "Monitoring PSI values are not populated yet.",
+        }
+
+    most_drifted = max(numeric_psi, key=numeric_psi.get)
+    max_psi = float(numeric_psi[most_drifted])
+    retrain_recommended = max_psi >= psi_threshold
+
+    return {
+        "monitoring_available": True,
+        "max_psi": round(max_psi, 6),
+        "psi_threshold": psi_threshold,
+        "most_drifted_feature": data.get("most_drifted_feature") or most_drifted,
+        "worst_served_group": data.get("worst_served_group"),
+        "retrain_recommended": retrain_recommended,
+        "reason": (
+            f"Significant drift detected on '{most_drifted}' (PSI={max_psi:.4f} >= {psi_threshold})."
+            if retrain_recommended
+            else f"Max PSI={max_psi:.4f} is below threshold {psi_threshold}."
+        ),
+    }
+
+
 def _select_v2_estimator(
     params: dict[str, Any],
     v1_summary_path: Path,
@@ -136,7 +194,7 @@ def _log_mlflow_v2(
         try:
             mlflow.sklearn.log_model(
                 sk_model=pipeline,
-                artifact_path="model",
+                name="model",
                 serialization_format="cloudpickle",
             )
         except TypeError:
@@ -153,6 +211,7 @@ def retrain_v2(
     v2_model_path: str | Path | None = None,
     champion_model_path: str | Path | None = None,
     comparison_path: str | Path | None = None,
+    monitoring_path: str | Path | None = None,
     enable_mlflow: bool = True,
 ) -> dict[str, Any]:
     """Run chronological 70:30 split on later.csv, train v2, and apply 15% promotion rule."""
@@ -230,6 +289,7 @@ def retrain_v2(
     data_sha256 = compute_sha256(raw_train_path) if raw_train_path.exists() else None
 
     v2_run_id = None
+    v2_registered_version = None
     if enable_mlflow:
         v2_run_id = _log_mlflow_v2(
             params=params,
@@ -241,6 +301,15 @@ def retrain_v2(
             pipeline=v2_pipeline,
             data_sha256=data_sha256,
         )
+        if v2_run_id is not None:
+            v2_registered_version = _register_mlflow_model(
+                params=params,
+                run_id=v2_run_id,
+                set_champion_alias=promoted,
+            )
+
+    monitoring_trigger = evaluate_monitoring_trigger(monitoring_path)
+    mlflow_cfg = params.get("mlflow", {})
 
     report = {
         "model_name": model_name,
@@ -261,7 +330,10 @@ def retrain_v2(
         "champion_model_path": str(resolved_champion_path),
         "v2_model_path": str(resolved_v2_path),
         "v2_run_id": v2_run_id,
+        "registered_model_name": mlflow_cfg.get("registered_model_name"),
+        "v2_registered_version": v2_registered_version,
         "data_sha256": data_sha256,
+        "monitoring_trigger": monitoring_trigger,
     }
 
     resolved_comparison_path = Path(

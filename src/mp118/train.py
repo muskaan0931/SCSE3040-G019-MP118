@@ -195,13 +195,60 @@ def _log_mlflow_run(
         try:
             mlflow.sklearn.log_model(
                 sk_model=pipeline,
-                artifact_path="model",
+                name="model",
                 serialization_format="cloudpickle",
             )
         except TypeError:
             mlflow.sklearn.log_model(sk_model=pipeline, artifact_path="model")
 
         return str(run.info.run_id)
+
+
+def _register_mlflow_model(
+    params: dict[str, Any],
+    run_id: str | None,
+    set_champion_alias: bool = False,
+) -> str | None:
+    """Register a logged run's model in MLflow Model Registry and optionally set @champion."""
+    if run_id is None:
+        return None
+    try:
+        import mlflow
+        from mlflow.tracking import MlflowClient
+    except ImportError:
+        logger.warning("mlflow is not installed; skipping model registration.")
+        return None
+
+    mlflow_cfg = params.get("mlflow", {})
+    tracking_uri = mlflow_cfg.get("tracking_uri", "sqlite:///mlflow.db")
+    registered_name = mlflow_cfg.get("registered_model_name", "mp118-catch-predictor")
+
+    mlflow.set_tracking_uri(tracking_uri)
+    model_uri = f"runs:/{run_id}/model"
+    mv = mlflow.register_model(model_uri=model_uri, name=registered_name)
+    version = str(mv.version)
+
+    if set_champion_alias:
+        client = MlflowClient(tracking_uri=tracking_uri)
+        client.set_registered_model_alias(registered_name, "champion", version)
+
+    return version
+
+
+def load_registered_champion(
+    params_path: str | Path = "params.yaml",
+    alias: str = "champion",
+) -> Any:
+    """Load the registered champion model from MLflow Model Registry by alias."""
+    import mlflow.sklearn
+
+    params = load_params(params_path)
+    mlflow_cfg = params.get("mlflow", {})
+    tracking_uri = mlflow_cfg.get("tracking_uri", "sqlite:///mlflow.db")
+    registered_name = mlflow_cfg.get("registered_model_name", "mp118-catch-predictor")
+
+    mlflow.set_tracking_uri(tracking_uri)
+    return mlflow.sklearn.load_model(f"models:/{registered_name}@{alias}")
 
 
 def train_v1(
@@ -294,11 +341,23 @@ def train_v1(
     resolved_model_path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(final_v1_pipeline, resolved_model_path)
 
+    registered_version = None
+    if enable_mlflow and best_run_id is not None:
+        registered_version = _register_mlflow_model(
+            params=params,
+            run_id=best_run_id,
+            set_champion_alias=True,
+        )
+
+    mlflow_cfg = params.get("mlflow", {})
     summary = {
         "version": "v1",
         "best_model_name": best_name,
         "best_val_mae": round(best_mae, 4),
         "best_run_id": best_run_id,
+        "experiment_name": mlflow_cfg.get("experiment_name"),
+        "registered_model_name": mlflow_cfg.get("registered_model_name"),
+        "registered_version": registered_version,
         "data_sha256": data_sha256,
         "train_rows": int(len(df)),
         "feature_names": required_features,
