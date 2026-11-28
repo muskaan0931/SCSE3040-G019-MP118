@@ -1,0 +1,11 @@
+# Core ML, Data, API, and Testing dependencies (pinned)
+# Note: Coordinate with Abhishek for final consolidation and Megha for mlflow pinning.
+pandas==3.1.1
+numpy==2.4.6
+scikit-learn==1.9.1
+joblib==1.6.0
+PyYAML==6.0.3
+fastapi==0.163.2
+uvicorn==0.54.0
+pydantic==2.14.3
+pytest==9.2.0

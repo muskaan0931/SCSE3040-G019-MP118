@@ -1,0 +1,70 @@
+# MP118 Fishing Boat Catch Prediction - Configuration
+# Group G019 | SCSE3040 MLOps Mini Project
+
+project:
+  group_id: "G019"
+  problem_id: "MP118"
+  target: "catch_kg"
+
+data:
+  raw_train_path: "data/raw/train.csv"
+  cleaned_train_path: "data/processed/train_cleaned.csv"
+  later_path: "data/raw/later.csv"
+  holdout_path: "data/raw/holdout_features.csv"
+  date_column: "date"
+  id_column: "record_id"
+
+features:
+  numeric:
+    - "trip_hours"
+    - "distance_from_shore_km"
+    - "crew"
+    - "wave_height_m"
+    - "water_temp_c"
+    - "net_length_m"
+  categorical:
+    - "boat"
+    - "harbour"
+  excluded:
+    - "record_id"
+    - "date"
+    - "kg_sold_at_auction"
+    - "catch_kg"
+
+training:
+  random_state: 42
+  validation_size: 0.2
+  models:
+    random_forest:
+      n_estimators: 200
+      max_depth: 12
+      min_samples_leaf: 2
+      random_state: 42
+    extra_trees:
+      n_estimators: 200
+      max_depth: 12
+      min_samples_leaf: 2
+      random_state: 42
+    hist_gradient_boosting:
+      max_iter: 200
+      learning_rate: 0.08
+      max_depth: 6
+      min_samples_leaf: 20
+      random_state: 42
+
+retraining:
+  chronological_split_ratio: 0.7
+  promotion_threshold: 0.15
+
+mlflow:
+  tracking_uri: "sqlite:///mlflow.db"
+  experiment_name: "mp118-catch-prediction"
+  registered_model_name: "mp118-catch-predictor"
+
+outputs:
+  v1_model_path: "models/v1_model.joblib"
+  v2_model_path: "models/v2_model.joblib"
+  champion_model_path: "models/model.joblib"
+  v1_summary_path: "reports/v1_training_summary.json"
+  model_comparison_path: "reports/model_comparison.json"
+  holdout_predictions_path: "predictions/holdout_predictions.csv"

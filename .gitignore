@@ -1,0 +1,16 @@
+# macOS & Python
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Raw CSVs (tracked by DVC in data/raw/*.dvc; do not commit CSVs to Git)
+/data/train.csv
+/data/later.csv
+/data/holdout_features.csv
+
+# MLflow local artifact folders (mlflow.db is committed instead)
+mlruns/
+mlartifacts/
