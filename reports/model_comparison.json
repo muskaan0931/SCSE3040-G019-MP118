@@ -1,0 +1,28 @@
+{
+  "model_name": "hist_gradient_boosting",
+  "later_total_rows": 300,
+  "later_retrain_rows": 210,
+  "later_check_rows": 90,
+  "retrain_end_date": "2026-08-14",
+  "check_start_date": "2026-08-14",
+  "check_end_date": "2026-08-31",
+  "v1_mae_on_check": 143.7004,
+  "v2_mae_on_check": 43.2835,
+  "improvement": 0.698793,
+  "improvement_pct": 69.88,
+  "promotion_threshold": 0.15,
+  "promoted": true,
+  "decision": "promote",
+  "champion_version": "v2",
+  "champion_model_path": "models/model.joblib",
+  "v2_model_path": "models/v2_model.joblib",
+  "v2_run_id": "6693e2acf1824a69adbbf4e269fed8ff",
+  "registered_model_name": "mp118-catch-predictor",
+  "v2_registered_version": "2",
+  "data_sha256": "f04125c8b3b2ae3f741bdaeb33ff52319a8d11cd842ffe793d48909373cb5dc4",
+  "monitoring_trigger": {
+    "monitoring_available": false,
+    "retrain_recommended": null,
+    "reason": "No monitoring output provided yet (pending Megha's drift report)."
+  }
+}
