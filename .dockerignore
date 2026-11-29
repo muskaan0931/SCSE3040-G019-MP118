@@ -1,0 +1,38 @@
+# Version control & CI metadata
+.git
+.gitignore
+.github
+
+# DVC & raw/processed datasets (not required by inference API)
+.dvc
+.dvcignore
+data
+
+# Python virtual environments & bytecode caches
+.venv
+venv
+env
+**/__pycache__
+**/*.py[cod]
+**/*$py.class
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# MLflow local database/artifacts & non-runtime project directories
+mlruns
+mlartifacts
+mlflow.db
+tests
+reports
+predictions
+k8s
+
+# Documentation, IDE, OS & temporary files
+*.md
+.idea
+.vscode
+**/.DS_Store
+Thumbs.db
+*.log
+*.tmp
