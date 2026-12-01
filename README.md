@@ -43,3 +43,15 @@
    ```bash
    PYTHONPATH=src python3 -m mp118.predict --params params.yaml
    ```
+
+## Drift Monitoring & Harbour-Wise MAE (Megha Sharma)
+
+1. **Compute 10-bin PSI drift (cleaned `train.csv` vs `later.csv`) and `v1` MAE per `harbour`:**
+   ```bash
+   PYTHONPATH=src python3 -m mp118.monitoring --params params.yaml --update-findings
+   ```
+   - Outputs `reports/monitoring_report.json` (most drifted feature, PSI per numeric column, `mae_by_group`, `worst_served_group`, and retraining trigger status) and updates `findings.yaml` / `reports/findings.yaml`.
+2. **Run monitoring unit tests (synthetic fixtures, no local CSVs required):**
+   ```bash
+   PYTHONPATH=src python3 -m pytest tests/test_monitoring.py -v
+   ```
